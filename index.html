@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CPD – Resfriamento e Sala de Simulação 3D</title>
+<style>
+:root{--bg:#e9f0f4;--surface:#fff;--ink:#12232e;--muted:#5b707d;--line:#c5d3dc;--ok:#1e9e57;--bad:#d92d20;--floor:#dbe6ec;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a21;--surface:#17262f;--ink:#e6eef2;--muted:#93a8b5;--line:#2c4250;--ok:#35c27a;--bad:#ff5a4d;--floor:#13222b}}
+:root[data-theme="dark"]{--bg:#0f1a21;--surface:#17262f;--ink:#e6eef2;--muted:#93a8b5;--line:#2c4250;--ok:#35c27a;--bad:#ff5a4d;--floor:#13222b}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.45}
+main{max-width:1040px;margin:0 auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+h1{font-size:1.3rem;margin:0}
+.sub{color:var(--muted);font-size:.9rem;margin:2px 0 0}
+.plan{background:var(--floor);border:3px solid var(--ink);border-radius:6px;padding:28px 16px 20px;position:relative}
+.plan .tag{position:absolute;top:4px;left:12px;font-size:.78rem;color:var(--muted)}
+.plan .door{position:absolute;bottom:-3px;left:50%;width:70px;height:6px;margin-left:-35px;background:var(--bg)}
+.unit{border:4px solid var(--ok);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--ok) 16%,var(--surface))}
+.unit.alarm{border-color:var(--bad);animation:blink .9s steps(1) infinite}
+@keyframes blink{0%{background:var(--bad);color:#fff}50%{background:color-mix(in srgb,var(--bad) 15%,var(--surface));color:var(--ink)}}
+@media (prefers-reduced-motion:reduce){.unit.alarm{animation:none;background:var(--bad);color:#fff}}
+.name{font-weight:700;font-size:1.1rem}
+.range{font-size:.85rem;opacity:.8}
+.temp{font-size:3.2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.status{font-weight:700}
+.gauge{height:10px;border-radius:5px;background:rgba(128,128,128,.3);position:relative;overflow:hidden}
+.gauge .safe{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.6}
+.gauge .mark{position:absolute;top:-2px;width:4px;height:14px;background:var(--ink);border-radius:2px}
+.unit.alarm .gauge .mark{background:#fff}
+.upd{font-size:.8rem;opacity:.8}
+button{font:inherit;padding:10px 16px;border-radius:8px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.go{background:var(--bad);border-color:var(--bad);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.simctl{flex:1 1 100%;border-top:1px solid var(--line);padding-top:12px;margin-top:2px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.simctl h3{flex:1 1 100%;margin:0;font-size:.95rem}
+.simctl .upd{flex:1 1 100%;color:var(--muted);margin:0}
+button.fix{background:var(--ok);border-color:var(--ok);color:#fff}
+.ctl{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctl p{margin:0;flex:1 1 100%;font-size:.9rem;color:var(--muted)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.box{background:var(--surface);border-radius:12px;padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
+.box h2{margin:0;font-size:1.1rem}
+.box input{font:inherit;padding:10px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.box .row{display:flex;gap:8px;justify-content:flex-end}
+.err{color:var(--bad);font-size:.85rem;min-height:1.2em}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px}
+.chart svg{display:block;width:100%;height:auto}
+.cap{font-size:.8rem;color:var(--muted);margin:6px 2px 0}
+.btn3d{margin-top:12px;width:100%}
+body.v3 main>*:not(#v3d){display:none!important}
+#v3d{display:none}
+body.v3 #v3d{display:block}
+.stage{height:400px;perspective:900px;display:flex;align-items:center;justify-content:center;background:var(--floor);border:3px solid var(--ink);border-radius:6px;touch-action:none;cursor:grab;overflow:hidden}
+.room{position:relative;width:0;height:0;transform-style:preserve-3d;will-change:transform}
+.g{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.q{position:absolute;left:0;top:0}
+.q.w{background:rgba(154,160,166,.22);border:2px solid #8c949a}
+.q.fl{background:rgba(120,126,132,.6);border:2px solid #8c949a}
+.q.rk{background:repeating-linear-gradient(#3a4650 0 6px,#6b7c8a 6px 8px);border:1px solid #11181d}
+.q.rs{background:#3a4650;border:1px solid #11181d}
+.air{--c:#2f7de1}.air.bad{--c:#e5392d}
+.air .q{background:var(--c);opacity:.07;transition:background .6s}
+.mf{width:56px;height:56px;margin:-28px 0 0 -28px;border:5px solid #8c949a;border-radius:50%;background:rgba(20,30,40,.5)}
+.mfr{position:absolute;left:50%;top:50%;width:0;height:0}
+.mfb{position:absolute;left:0;top:-5px;width:22px;height:10px;transform-origin:0 50%;background:#2f7de1;border-radius:2px 10px 10px 2px}
+@keyframes pulso{from{opacity:.14}to{opacity:.04}}
+.read{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}
+.read b{font-size:2.4rem;font-variant-numeric:tabular-nums}
+.read span{font-weight:700}
+.leg{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.leg span{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:2px solid var(--line);font-size:.85rem}
+.leg i{width:14px;height:14px;border-radius:7px;display:inline-block}
+.leg span.on{border-color:var(--ink);font-weight:700}
+.lb{font-size:12px;fill:var(--muted)}
+.pc{fill:var(--ok)}
+.pc.bad{fill:var(--bad)}
+h2.l{font-size:1.05rem;margin:20px 0 8px}
+.log{background:var(--surface);border:1px solid var(--line);border-radius:8px;max-height:200px;overflow-y:auto;margin:0;padding:0;list-style:none}
+.log li{padding:8px 12px;border-bottom:1px solid var(--line);font-size:.88rem}
+.log li:last-child{border-bottom:0}
+.log .e{color:var(--bad);font-weight:600}
+.log .r{color:var(--ok);font-weight:600}
+.log .empty{color:var(--muted)}
+.topgrid{display:grid;gap:16px;align-items:stretch;grid-template-columns:minmax(0,1fr) 300px}
+@container (max-width:760px){.topgrid{grid-template-columns:1fr}}
+.fanbox{background:var(--surface);border:3px solid var(--ok);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.fanbox h2{margin:0;font-size:1.05rem;color:var(--ok)}
+.fanbox.on{border-color:var(--bad)}
+.fanbox.on h2{color:var(--bad)}
+.fanbox .sub{margin:0}
+.fstage{flex:1;min-height:240px;perspective:800px;display:flex;align-items:center;justify-content:center;background:var(--floor);border-radius:6px;overflow:hidden}
+.fan{position:relative;width:180px;height:180px;transform-style:preserve-3d;transform:rotateX(-14deg) rotateY(-28deg)}
+.fan>*,.rotor>*{position:absolute;left:50%;top:50%}
+.ring{width:180px;height:180px;margin:-90px 0 0 -90px;border:8px solid #8c949a;border-radius:50%}
+.motor{width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:#5d666d;border:1px solid #444c52}
+.gr{border:2px solid #8c949a;border-radius:50%}
+.bar{width:150px;height:3px;margin:-1.5px 0 0 -75px;background:#8c949a}
+.rotor{width:0;height:0;transform-style:preserve-3d}
+.blade{left:0;top:-14px;width:64px;height:28px;transform-origin:0 50%;background:#2f7de1;border:1px solid rgba(255,255,255,.6);border-radius:4px 60px 60px 4px/14px 20px 20px 14px;opacity:.92}
+.hub{width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:#1d4f94;border:1px solid rgba(255,255,255,.5)}
+@media (prefers-reduced-motion:no-preference){
+.air.bad .q{animation:pulso .9s ease-in-out infinite alternate}
+.fan{animation:balanco 7s ease-in-out infinite alternate}
+}
+@keyframes giro{to{transform:rotateZ(-360deg)}}
+@keyframes balanco{from{transform:rotateX(-14deg) rotateY(-38deg)}to{transform:rotateX(-14deg) rotateY(38deg)}}
+/* layout unificado: resfriamento ao lado da sala de simulação */
+html,body{height:100%}
+.app{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;height:100%;padding:16px;max-width:1800px;margin:0 auto}
+.pane{min-width:0;min-height:0}
+.cool{overflow-y:auto;container-type:inline-size;padding-right:6px}
+.cool main{max-width:none;margin:0;padding:0 0 16px}
+.top{min-height:52px}
+.simpane{display:flex;flex-direction:column}
+.simwin{position:relative;flex:1;min-height:320px;border:3px solid var(--ink);border-radius:6px;overflow:hidden;background:#0b0f14}
+#simstage{position:absolute;inset:0}
+#simstage canvas{display:block;width:100%;height:100%}
+#salert{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#ff4d3d;color:#fff;font:700 20px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;padding:8px 18px;display:none;text-align:center;white-space:nowrap}
+#salert.show{display:block;animation:bl .5s steps(2) infinite}
+@keyframes bl{50%{opacity:.45}}
+#hud{display:none!important}
+@media (max-width:980px){
+ html,body{height:auto}
+ .app{display:flex;flex-direction:column;height:auto;padding:12px}
+ .simpane{order:-1;height:58vh;min-height:340px}
+ .cool{overflow:visible;padding-right:0}
+}
+@media (prefers-reduced-motion:reduce){#salert.show{animation:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+<section class="pane cool" aria-label="Sistema de Resfriamento">
+<main id="main">
+<div class="top">
+ <div>
+  <h1>Sistema de Resfriamento</h1>
+  <p class="sub" id="sub">Visualização</p>
+ </div>
+ <button id="adm" aria-haspopup="dialog">ADM</button>
+</div>
+
+<div class="topgrid">
+<section class="plan" aria-label="Planta da sala do CPD" aria-live="polite">
+ <span class="tag">Planta da sala do CPD</span>
+ <div class="unit" id="unit">
+  <div class="name">Sala de Centro de Processamento de Dados – CPD</div>
+  <div class="range">Faixa ideal: 16 a 26 °C</div>
+  <div class="temp" id="temp"></div>
+  <div class="gauge"><div class="safe" id="safe"></div><div class="mark" id="mark"></div></div>
+  <div class="status" id="status"></div>
+  <div class="upd" id="upd"></div>
+  <div class="upd" id="aviso" hidden>Toque na tela para ativar o som do alarme.</div>
+ </div>
+ <span class="door" title="Entrada"></span>
+</section>
+<aside class="fanbox" id="fanbox" aria-label="Sistema de ventilação de emergência" role="status">
+ <h2 id="fanh">Exaustores em espera</h2>
+ <p class="sub" id="fansub">Ligam sozinhos se passar de 26 °C</p>
+ <div class="fstage"><div class="fan" id="fan"></div></div>
+ <div class="upd" id="fant"></div>
+</aside>
+</div>
+
+<section class="ctl" id="ctl" hidden>
+ <p>Modo ADM: simule uma falha e ela aparece para todos que estão vendo a sala. A temperatura é controlada somente por este sistema.</p>
+ <button id="btn"></button>
+ <button id="som" aria-pressed="true">🔊 Som do alarme: ligado</button>
+ <button id="sair">Sair do ADM</button>
+ <div class="simctl" role="group" aria-labelledby="simh">
+  <h3 id="simh">Sala de Simulação Industrial 3D</h3>
+  <button id="sinsp">Inspecionar máquina</button>
+  <button id="srst">Reiniciar</button>
+  <p class="upd" id="simst" role="status">Aguardando conexão com a simulação…</p>
+ </div>
+ <p class="err" id="msg" role="status"></p>
+</section>
+
+<h2 class="l">Temperatura em tempo real</h2>
+<div class="chart">
+ <svg id="chart" viewBox="0 0 600 240" role="img" aria-label="Gráfico de linha da temperatura da sala nos últimos 90 segundos"><g id="gr"></g><polyline id="pl" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--ink)"/><circle id="pc" class="pc" r="6"/><text class="lb" x="40" y="234">-90 s</text><text class="lb" x="588" y="234" text-anchor="end">agora</text></svg>
+ <p class="cap">Últimos 90 segundos. A faixa verde é a temperatura ideal (16 a 26 °C).</p>
+</div>
+
+<button class="btn3d" id="b3d">Ver modelo 3D da sala</button>
+
+<h2 class="l">Registro de alarmes</h2>
+<ul class="log" id="log"><li class="empty">Nenhum alarme até agora.</li></ul>
+<section id="v3d" aria-label="Modelo 3D da sala">
+ <div class="top">
+  <div><h1>Modelo 3D</h1><p class="sub">Arraste para girar a sala e ver os ventiladores</p></div>
+  <button id="v3back">Voltar</button>
+ </div>
+ <div class="stage" id="stage">
+  <div class="room" id="cube"></div>
+ </div>
+ <div class="read" aria-live="polite"><span id="r3status"></span><b id="r3t"></b></div>
+ <div class="leg" id="leg">
+  <span data-n="ok"><i style="background:#2f7de1"></i>Ideal (16 a 26 °C): ventiladores em espera</span>
+  <span data-n="bad"><i style="background:#e5392d"></i>Falha: ventiladores ligados</span>
+ </div>
+</section>
+</main>
+</section>
+<section class="pane simpane" aria-label="Sala de Simulação Industrial 3D">
+ <div class="top"><div><h1>Sala de Simulação Industrial 3D</h1><p class="sub">Ambiente industrial · reage à temperatura medida pelo resfriamento</p></div></div>
+ <div class="simwin">
+  <div id="simstage"></div>
+  <div id="salert" role="alert">ANOMALIA TÉRMICA DETECTADA</div>
+ </div>
+ <!-- dados internos da simulação (não exibidos) -->
+ <div id="hud" hidden aria-hidden="true">
+  <b id="s_stt">Operando</b><b id="s_fan">Desligados</b><b id="s_ret">0</b>
+  <ol id="s_steps"><li class="on">Máquina em operação</li><li>Inspeção solicitada</li><li>Câmera na placa</li><li>Aquecimento</li><li>Fumaça virtual</li><li>Anomalia detectada</li><li>Estado normal</li></ol>
+  <div id="s_toast">Máquina operando normalmente.</div>
+ </div>
+</section>
+</div>
+
+<div class="ov" id="ov" hidden>
+ <div class="box" role="dialog" aria-modal="true" aria-labelledby="tt">
+  <h2 id="tt">Login do ADM</h2>
+  <label for="pw">Senha</label>
+  <input id="pw" type="password" inputmode="numeric" autocomplete="off">
+  <div class="err" id="err" role="alert"></div>
+  <div class="row"><button id="cancel">Cancelar</button><button id="ok" class="fix">Entrar</button></div>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+/* SALA DE SIMULAÇÃO: SEM ÁUDIO. Todo som e alarme é de responsabilidade exclusiva do Sistema de Resfriamento.
+   Salvaguarda: neste escopo qualquer API de áudio vira função muda, então nada daqui pode tocar som. */
+var _mudo=function(){return{play:function(){return Promise.resolve()},pause:function(){},connect:function(){},start:function(){},stop:function(){}}};
+var AudioContext=_mudo,webkitAudioContext=_mudo,Audio=_mudo,SpeechSynthesisUtterance=_mudo,speechSynthesis={speak:function(){},cancel:function(){}};
+var stage=document.getElementById('simstage');
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+stage.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0f14);scene.fog=new THREE.Fog(0x0b0f14,22,56);
+var cam=new THREE.PerspectiveCamera(50,1,.05,100);
+scene.add(new THREE.HemisphereLight(0xb8c8ff,0x1a1a1a,.85));
+var dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(4,8,6);scene.add(dl);
+var warm=new THREE.PointLight(0xff5a1f,0,7);warm.position.set(4,1.6,0);scene.add(warm);
+function M(c,o){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.3},o||{}))}
+function B(w,h,d,m,x,y,z,p){var s=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);s.position.set(x||0,y||0,z||0);(p||scene).add(s);return s}
+function Cy(r,h,m,x,y,z,p){var s=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,24),m);s.position.set(x||0,y||0,z||0);(p||scene).add(s);return s}
+
+/* chão e fundo */
+var floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),M(0x131a22,{roughness:.9}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+var grid=new THREE.GridHelper(40,40,0x2a3744,0x1c2630);grid.position.y=.01;scene.add(grid);
+/* ambiente de fábrica */
+function ctex(w,h,fn,rx,ry){var c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);var t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t}
+function SM(t,r,m){return new THREE.MeshStandardMaterial({map:t,roughness:r,metalness:m})}
+grid.visible=false;
+floor.material=SM(ctex(128,128,function(x,w,h){x.fillStyle='#18202a';x.fillRect(0,0,w,h);x.strokeStyle='#2f3e4d';x.lineWidth=4;x.strokeRect(2,2,w-4,h-4);x.fillStyle='rgba(255,255,255,.035)';x.fillRect(10,10,60,40)},40,40),.5,.3);
+var cor=SM(ctex(64,64,function(x,w,h){for(var q=0;q<8;q++){x.fillStyle=q%2?'#27313b':'#3a4651';x.fillRect(q*8,0,8,h)}},40,1),.7,.4);
+B(44,9,.4,cor,0,4.5,-6.5);B(.4,9,16,cor,-12,4.5,-2.5);
+var brk=SM(ctex(128,64,function(x,w,h){x.fillStyle='#3d231c';x.fillRect(0,0,w,h);for(var r=0;r<4;r++)for(var c=0;c<4;c++){x.fillStyle=['#8a4a36','#7a3f2e','#9a553f'][(r+c)%3];x.fillRect(c*32+(r%2)*16+1,r*16+1,30,14)}},8,4),.9,0);
+B(.4,9,16,brk,12,4.5,-2.5);
+B(44,.4,.12,SM(ctex(64,64,function(x,w,h){x.fillStyle='#ffc400';x.fillRect(0,0,w,h);x.fillStyle='#111';for(var q=-2;q<4;q++){x.beginPath();x.moveTo(q*32,0);x.lineTo(q*32+16,0);x.lineTo(q*32+80,64);x.lineTo(q*32+64,64);x.fill()}},60,1),.6,0),0,1.0,-6.25);
+[-9,-3.8,3.8,9].forEach(function(px){B(.7,9,.7,M(0x1b222a),px,4.5,-5.9)});
+var TM=M(0x1e252d,{metalness:.6});
+[-5.9,-1,4,9].forEach(function(tz){B(44,.28,.28,TM,0,8.4,tz)});
+for(var ti=-10;ti<=10;ti++){B(.26,.26,16,TM,ti*2,8.4,1.5);var dg=B(.08,1.4,.08,TM,ti*2+1,8.0,-5.9);dg.rotation.z=ti%2?.75:-.75}
+var lampE=new THREE.MeshBasicMaterial({color:0xfff2c8}),cone=new THREE.MeshBasicMaterial({color:0xfff2c8,transparent:true,opacity:.035,depthWrite:false,side:THREE.DoubleSide});
+[-7,-2.5,2.5,7].forEach(function(lx){[-3,2.5].forEach(function(lz){
+  Cy(.12,.3,TM,lx,7.6,lz);var sh3=new THREE.Mesh(new THREE.ConeGeometry(.5,.35,20),TM);sh3.position.set(lx,7.35,lz);scene.add(sh3);Cy(.4,.04,lampE,lx,7.16,lz);
+  var cn=new THREE.Mesh(new THREE.CylinderGeometry(.4,2.4,7,24,1,true),cone);cn.position.set(lx,3.6,lz);scene.add(cn);
+})});
+[[-3,6.5,0],[5,6.5,0]].forEach(function(l){var pl2=new THREE.PointLight(0xfff0d0,.9,24);pl2.position.set(l[0],l[1],l[2]);scene.add(pl2)});
+var PM=M(0x8b96a0,{metalness:.8,roughness:.35});
+function pipe(r,len,x,y,z){var p=Cy(r,len,PM,x,y,z);p.rotation.z=Math.PI/2;return p}
+pipe(.28,44,0,5.2,-6.1);pipe(.18,44,0,4.5,-6.1);
+for(var pi=-8;pi<=8;pi++)pipe(.36,.14,pi*2.4,5.2,-6.1);
+Cy(.22,9,PM,-6,4.5,-6.0);Cy(.22,9,PM,6.2,4.5,-6.0);
+function cab(x,z,w,h,ry){var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry||0;scene.add(g);B(w,h,.9,M(0x59636d,{metalness:.5}),0,h/2,0,g);B(w*.7,.5,.04,M(0x15191e),0,h*.7,.46,g);
+  for(var q=0;q<6;q++)B(.07,.07,.03,new THREE.MeshBasicMaterial({color:[0xff3b30,0x35d07f,0xffc400][q%3]}),-w*.28+q*w*.11,h*.7,.49,g);
+  B(w*.7,.3,.04,M(0x222a31),0,h*.4,.46,g);return g}
+cab(-7.5,-5.7,2.6,3.6);cab(-3.6,-5.7,2,3.2);cab(3.6,-5.7,2,3.4);cab(7.6,-5.7,2.6,3.6);cab(8,-2.2,1.3,2.4,-Math.PI/2);
+[[-9,-4.2,0x2a5a9a],[-8.2,-4.6,0x5d6872],[9.5,-4.4,0x2a5a9a],[10.2,-3.6,0x2a5a9a]].forEach(function(b){Cy(.45,1.1,M(b[2],{metalness:.5,roughness:.5}),b[0],.55,b[1]);Cy(.47,.06,M(0x1b222a),b[0],.9,b[1])});
+var WD=M(0x8a6a44,{roughness:.9,metalness:0}),CB2=M(0xb98557,{roughness:.85,metalness:0}),TP2=M(0xe8b45a,{roughness:.6});
+[[-9,-1],[9.5,.5]].forEach(function(p2,k){B(1.6,.16,1.6,WD,p2[0],.08,p2[1]);for(var bi=0;bi<3+k;bi++){var ox=p2[0]+(bi%2?.4:-.4),oy=.41+(bi>1?.5:0);B(.7,.5,.7,CB2,ox,oy,p2[1]);B(.12,.012,.72,TP2,ox,oy+.25,p2[1])}});
+for(var rj=0;rj<9;rj++)Cy(.05,1.25,M(0xffc400),-8+rj*2,.62,3.6);
+[1.2,.65].forEach(function(ry){var rl=Cy(.04,16,M(0xffc400),0,ry,3.6);rl.rotation.z=Math.PI/2});
+
+/* robô */
+var Y=M(0xffc400,{metalness:.2,roughness:.4}),K=M(0x15191e);
+var rb=new THREE.Group();rb.position.set(-2.6,0,-.6);scene.add(rb);
+B(1.3,.3,1.3,K,0,.15,0,rb);
+var turret=new THREE.Group();turret.position.y=.3;rb.add(turret);
+Cy(.5,.5,Y,0,.25,0,turret);
+var sh=new THREE.Group();sh.position.y=.5;turret.add(sh);
+var s1=Cy(.25,.6,Y,0,0,0,sh);s1.rotation.x=Math.PI/2;
+B(.36,1.8,.36,Y,0,.9,0,sh);
+var el=new THREE.Group();el.position.y=1.8;sh.add(el);
+var s2=Cy(.22,.5,Y,0,0,0,el);s2.rotation.x=Math.PI/2;
+B(.3,1.5,.3,Y,0,.75,0,el);
+var wr=new THREE.Group();wr.position.y=1.5;el.add(wr);
+Cy(.12,.35,K,0,.1,0,wr);B(.4,.12,.2,K,0,.32,0,wr);var fgL=B(.08,.3,.12,K,-.36,.5,0,wr),fgR=B(.08,.3,.12,K,.36,.5,0,wr);
+wr.rotation.z=1.2;
+
+/* esteira */
+var UT=1.3,ITEMY=UT+.17,LOWY=.59,BEND=1.75,ret=0,CB=M(0xb98557,{roughness:.85,metalness:0}),TP=M(0xe8b45a,{roughness:.6});
+function conveyor(x0,x1,cy,r,z,wd,dir){
+  var L=x1-x0,g=new THREE.Group();g.position.set((x0+x1)/2,cy,z);scene.add(g);
+  var sp=new THREE.Shape();sp.moveTo(-L/2,-r);sp.lineTo(L/2,-r);sp.absarc(L/2,0,r,-Math.PI/2,Math.PI/2,false);sp.lineTo(-L/2,r);sp.absarc(-L/2,0,r,Math.PI/2,Math.PI*1.5,false);
+  var geo=new THREE.ExtrudeGeometry(sp,{depth:wd,bevelEnabled:false,curveSegments:20});geo.translate(0,0,-wd/2);
+  g.add(new THREE.Mesh(geo,M(0x353d46,{metalness:.9,roughness:.28})));
+  var wm=M(0xb9c1c9,{metalness:.95,roughness:.2}),dm=M(0x2a3038,{metalness:.9,roughness:.3}),nw=Math.round(L/(r*2.6));
+  for(var s=-1;s<=1;s+=2)for(var q=0;q<=nw;q++){
+    var wxp=-L/2+q*L/nw,zz=s*(wd/2);
+    var tr=new THREE.Mesh(new THREE.TorusGeometry(r*.62,r*.12,10,24),wm);tr.position.set(wxp,0,zz+s*.005);g.add(tr);
+    var dk=Cy(r*.5,.03,dm,wxp,0,zz+s*.01,g);dk.rotation.x=Math.PI/2;
+    var hb=Cy(r*.22,.05,wm,wxp,0,zz+s*.03,g);hb.rotation.x=Math.PI/2;
+  }
+  var n=Math.round(L/.34),pitch=L/n,pl=[],pm=M(0x1b2026,{metalness:.7,roughness:.4}),pe=M(0x8a949e,{metalness:.9,roughness:.3});
+  for(var i=0;i<n;i++){var p=new THREE.Group();g.add(p);B(pitch*.84,.04,wd*.97,pm,0,r+.02,0,p);B(pitch*.1,.045,wd*.97,pe,pitch*.45,r+.02,0,p);pl.push(p)}
+  return {pl:pl,L:L,pitch:pitch,dir:dir,off:0};
+}
+function cvStep(c,d){c.off=(c.off+d)%c.L;c.pl.forEach(function(p,i){p.position.x=((i*c.pitch+c.dir*c.off)%c.L+c.L)%c.L-c.L/2})}
+var cvU=conveyor(-4.4,1.7,UT-.04-.18,.18,1.5,1.3,1),cvL=conveyor(-5.0,2.2,.2,.18,1.5,1.0,-1);
+[-3.9,1.2].forEach(function(x){[-.74,.74].forEach(function(dz){B(.12,.9,.12,M(0x39444f),x,.45,1.5+dz)})});
+var items=[];
+for(var n=0;n<6;n++){var it=new THREE.Group();it.position.set(-4+n*1.1,ITEMY,1.5);scene.add(it);B(.5,.34,.5,CB,0,0,0,it);B(.1,.012,.52,TP,0,.17,0,it);it.taken=false;it.rec=0;it.mode='belt';items.push(it)}
+
+/* bandeja de saída + controle do braço (pega e coloca) */
+var trayX=-1.2,trayZ=-2.2,pickX=-1.0,BASE=new THREE.Vector3(-2.6,0,-.6);
+B(2.1,.5,1.3,M(0x2a323b),trayX,.25,trayZ);B(2.0,.04,1.2,M(0xffc400),trayX,.52,trayZ);
+var R={ph:'idle',t:0,tip:new THREE.Vector3(pickX,1.95,1.5),from:new THREE.Vector3(),to:new THREE.Vector3(),dur:1,it:null,open:1,placed:0,carry:false,sx:0};
+function mv(ph,x,y,z,d){R.ph=ph;R.t=0;R.from.copy(R.tip);R.to.set(x,y,z);R.dur=d}
+function ease(u){return u*u*(3-2*u)}
+function ik(){
+  var dx=R.tip.x-BASE.x,dz=R.tip.z-BASE.z,f=Math.hypot(dx,dz),th=Math.atan2(-dz,dx);
+  var dy=R.tip.y+.65-.8,d=Math.min(3.28,Math.max(.5,Math.hypot(f,dy))),L1=1.8,L2=1.5,phi=Math.atan2(dy,f);
+  function ac(v){return Math.acos(Math.min(1,Math.max(-1,v)))}
+  var al=phi+ac((L1*L1+d*d-L2*L2)/(2*L1*d)),be=ac((L2*L2+d*d-L1*L1)/(2*L2*d));
+  var a=al-Math.PI/2,b=(phi-be-Math.PI/2)-a;
+  turret.rotation.y=th;sh.rotation.z=a;el.rotation.z=b;wr.rotation.z=Math.PI-(a+b);
+}
+function robot(dt){
+  var stop=false,bv=.8*dt;
+  items.forEach(function(i){
+    if(i.rec>0){i.rec-=dt;if(i.rec<=0){i.rec=0;i.position.set(-4.2,ITEMY,1.5);i.rotation.set(0,0,0);i.taken=false;i.mode='belt'}return}
+    if(!i.taken&&i.mode==='belt'&&R.ph==='idle'&&Math.abs(i.position.x-pickX)<.03)stop=true;
+  });
+  items.forEach(function(i){
+    if(i.taken||i.rec>0)return;
+    var p=i.position;
+    if(i.mode==='belt'){
+      if(stop)return;
+      var nx=p.x+bv;if(R.ph==='idle'&&p.x<pickX-.03&&nx>=pickX)nx=pickX;p.x=nx;
+      if(nx>BEND){i.mode='fall';i.vy=0}
+    }else if(i.mode==='fall'){
+      i.vy-=9*dt;p.y+=i.vy*dt;p.x+=.8*dt;i.rotation.z-=dt*4;
+      if(p.y<=LOWY){p.y=LOWY;i.rotation.set(0,0,0);i.mode='low';ret++;$('s_ret').textContent=ret}
+    }else if(i.mode==='low'){
+      p.x-=bv;if(p.x<-4.9){i.mode='rise';i.rt=0}
+    }else if(i.mode==='rise'){
+      i.rt+=dt;var u=Math.min(1,i.rt/1.2),e=u*u*(3-2*u);
+      p.x=-4.9+e*.7;p.y=LOWY+(ITEMY-LOWY)*e+Math.sin(Math.PI*u)*.35;
+      if(u>=1){i.mode='belt';p.set(-4.2,ITEMY,1.5)}
+    }
+  });
+  cvStep(cvU,stop?0:bv);cvStep(cvL,bv);
+  if(R.ph==='idle'){
+    var w=null;items.forEach(function(i){if(!i.taken&&i.mode==='belt'&&Math.abs(i.position.x-pickX)<.03)w=i});
+    if(w){R.it=w;w.taken=true;mv('down',pickX,ITEMY-.1,1.5,.7)}
+  }else{
+    R.t+=dt;var u=Math.min(1,R.t/R.dur);R.tip.lerpVectors(R.from,R.to,ease(u));
+    if(R.ph==='grab')R.open=1-u;if(R.ph==='release')R.open=u;
+    if(u>=1){
+      var p=R.ph,T=R.tip;
+      if(p==='down')mv('grab',T.x,T.y,T.z,.35);
+      else if(p==='grab'){R.carry=true;mv('lift',pickX,1.95,1.5,.55)}
+      else if(p==='lift'){R.sx=trayX+(R.placed%3-1)*.62;mv('swing',R.sx,1.5,trayZ,1.2)}
+      else if(p==='swing')mv('lower',R.sx,.61,trayZ,.6);
+      else if(p==='lower'){R.carry=false;R.it.position.set(R.sx,.71,trayZ);R.it.rec=3.5;R.it.mode='tray';R.placed++;mv('release',T.x,T.y,T.z,.3)}
+      else if(p==='release')mv('home',pickX,1.95,1.5,.9);
+      else R.ph='idle';
+    }
+  }
+  ik();
+  if(R.carry&&R.it)R.it.position.set(R.tip.x,R.tip.y+.1,R.tip.z);
+  fgL.position.x=-(.29+.07*R.open);fgR.position.x=.29+.07*R.open;
+}
+
+/* módulo com placa */
+var cx=4.2;
+B(3.4,.7,3,M(0x1d242c),cx,.35,0);
+var glass=new THREE.Mesh(new THREE.BoxGeometry(3.1,1.7,2.8),new THREE.MeshStandardMaterial({color:0x9fd4ff,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));
+glass.position.set(cx,1.55,0);scene.add(glass);
+B(3.2,.06,2.9,M(0x39444f),cx,2.42,0);
+var cv=document.createElement('canvas');cv.width=cv.height=512;var cc=cv.getContext('2d');
+var bs=document.createElement('canvas');bs.width=bs.height=512;var bc=bs.getContext('2d');
+var sd=7;function rnd(){sd=(sd*16807)%2147483647;return sd/2147483647}
+bc.fillStyle='#0c2a5c';bc.fillRect(0,0,512,512);
+bc.strokeStyle='#27c46b';bc.lineWidth=3;
+for(var t=0;t<70;t++){bc.beginPath();var x0=rnd()*512,y0=rnd()*512;bc.moveTo(x0,y0);bc.lineTo(x0+(rnd()-.5)*160,y0);bc.lineTo(x0+(rnd()-.5)*160,y0+(rnd()-.5)*160);bc.stroke()}
+var chips=[[140,170,120,90],[300,110,70,60],[290,300,110,80],[90,330,60,70],[400,200,50,100],[200,60,50,40]];
+chips.forEach(function(c){bc.fillStyle='#16191d';bc.fillRect(c[0],c[1],c[2],c[3]);bc.fillStyle='#c9d0d6';for(var q=0;q<c[2];q+=10){bc.fillRect(c[0]+q,c[1]-5,5,5);bc.fillRect(c[0]+q,c[1]+c[3],5,5)}});
+var hs=[{x:.33,y:.42,r:.26,k:1},{x:.6,y:.62,r:.2,k:.85},{x:.58,y:.24,r:.14,k:.7}];
+var tex=new THREE.CanvasTexture(cv);
+var top=new THREE.MeshBasicMaterial({map:tex}),side=new THREE.MeshStandardMaterial({color:0x0a2a1e});
+var pcb=new THREE.Mesh(new THREE.BoxGeometry(2.7,.06,2.1),[side,side,top,side,side,side]);pcb.position.set(cx,.73,.1);scene.add(pcb);
+function heatCol(h){return 'hsl('+Math.round(240-240*h)+',100%,50%)'}
+function paintPCB(h){
+  cc.globalAlpha=1;cc.drawImage(bs,0,0);
+  hs.forEach(function(p){
+    var hh=Math.min(1,h*p.k),R=p.r*512*(.6+.7*h);
+    var g=cc.createRadialGradient(p.x*512,p.y*512,0,p.x*512,p.y*512,R);
+    g.addColorStop(0,heatCol(hh));g.addColorStop(1,'rgba(0,0,0,0)');
+    cc.globalAlpha=.25+.65*h;cc.fillStyle=g;cc.beginPath();cc.arc(p.x*512,p.y*512,R,0,7);cc.fill();
+  });
+  cc.globalAlpha=1;tex.needsUpdate=true;
+}
+paintPCB(0);
+
+/* componentes 3D da placa */
+var chipMats=[],TOPY=.76,UX=2.7,UZ=2.1,AL=M(0xaab4be,{metalness:.9,roughness:.3}),GD=M(0xd4af37,{metalness:.9,roughness:.3});
+function wx(u){return cx+(u-.5)*UX}function wz(v){return .1+(v-.5)*UZ}
+function part(w,h,d,m,u,v,dy){return B(w,h,d,m,wx(u),TOPY+h/2+(dy||0),wz(v))}
+chips.forEach(function(c,i){
+  var u=(c[0]+c[2]/2)/512,v=(c[1]+c[3]/2)/512,w=c[2]/512*UX,d=c[3]/512*UZ,h=i===0?.14:.09;
+  var cm=new THREE.MeshStandardMaterial({color:i===0?0x2a2f36:0x15181c,roughness:.4,metalness:.4,emissive:0x000000});chipMats.push(cm);
+  part(w,h,d,cm,u,v);part(w*1.12,.025,d*1.12,AL,u,v);
+  part(.06,.012,.06,M(0xdddddd),u-w/2/UX+.04,v-d/2/UZ+.05,h);
+  if(i===0)part(w*.5,.01,d*.5,GD,u,v,h);
+  if(i===1){var hw=w*1.15,hd=d*1.15;part(hw,.03,hd,AL,u,v,h);for(var q=0;q<6;q++)part(hw*.08,.2,hd,AL,u+(q-2.5)*hw/6/UX,v,h+.03)}
+});
+[[.1,.25],[.1,.4],[.1,.55],[.36,.82],[.46,.84],[.56,.86]].forEach(function(p){
+  var x=wx(p[0]),z=wz(p[1]);Cy(.075,.2,M(0x1a2a4a,{metalness:.5}),x,TOPY+.1,z);
+  Cy(.076,.03,GD,x,TOPY+.14,z);Cy(.07,.012,AL,x,TOPY+.206,z);
+});
+part(.12,.1,1.0,M(0x101215),.94,.5);
+for(var q=0;q<10;q++)part(.025,.22,.025,GD,.94,.5+(q-4.5)*.0476);
+part(.55,.3,.5,M(0xb9c1c9,{metalness:.9,roughness:.3}),.1,.86);
+part(.2,.08,.08,AL,.62,.47);
+[[.82,.8],[.7,.9]].forEach(function(p){var t=new THREE.Mesh(new THREE.TorusGeometry(.1,.045,10,20),M(0xd9622b,{metalness:.5}));t.rotation.x=Math.PI/2;t.position.set(wx(p[0]),TOPY+.05,wz(p[1]));scene.add(t)});
+for(var r2=0;r2<12;r2++){part(.1,.03,.05,M(0x111111),.2+r2*.045,.96);part(.02,.032,.052,AL,.2+r2*.045-.02,.96);part(.02,.032,.052,AL,.2+r2*.045+.02,.96)}
+[[.03,.04],[.97,.04],[.03,.96],[.97,.96]].forEach(function(p){var t=new THREE.Mesh(new THREE.TorusGeometry(.06,.016,8,16),GD);t.rotation.x=Math.PI/2;t.position.set(wx(p[0]),TOPY+.003,wz(p[1]));scene.add(t)});
+
+/* ventiladores */
+B(2.9,.9,.15,K,cx,1.4,-1.3);
+var fans=[],cyanM=new THREE.MeshBasicMaterial({color:0x2a3a44});
+for(var f=0;f<3;f++){
+  var g=new THREE.Group();g.position.set(cx-.9+f*.9,1.4,-1.2);scene.add(g);
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(.33,.035,8,32),cyanM);g.add(ring);
+  var rot=new THREE.Group();g.add(rot);
+  for(var b=0;b<7;b++){var bl=B(.28,.07,.015,M(0x2a323b),0,0,0,rot);bl.position.set(Math.cos(b*.9)*.17,Math.sin(b*.9)*.17,0);bl.rotation.z=b*.9}
+  B(.1,.1,.06,K,0,0,0,rot);fans.push(rot);
+}
+/* lâmpada de status */
+var lampM=new THREE.MeshBasicMaterial({color:0x35d07f});
+var lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,16,16),lampM);lamp.position.set(cx,2.75,0);scene.add(lamp);
+Cy(.04,.3,K,cx,2.55,0);
+
+/* fumaça */
+var sc=document.createElement('canvas');sc.width=sc.height=64;var sx=sc.getContext('2d');
+var sg=sx.createRadialGradient(32,32,2,32,32,32);sg.addColorStop(0,'rgba(210,210,215,.9)');sg.addColorStop(1,'rgba(120,120,130,0)');sx.fillStyle=sg;sx.fillRect(0,0,64,64);
+var stex=new THREE.CanvasTexture(sc),puffs=[];
+for(var s=0;s<40;s++){
+  var sm=new THREE.SpriteMaterial({map:stex,transparent:true,opacity:0,depthWrite:false,color:0xb4b4bb});
+  var sp=new THREE.Sprite(sm);scene.add(sp);
+  var h0=hs[s%3];puffs.push({sp:sp,off:rnd(),spd:.12+rnd()*.12,x:cx+(h0.x-.5)*2.7+(rnd()-.5)*.4,z:.1+(h0.y-.5)*2.1+(rnd()-.5)*.4,dx:(rnd()-.5)*.5});
+}
+
+/* estado */
+var S={st:'idle',t:0,heat:0,smoke:0,fan:0,run:1,cool:false};
+var $=function(i){return document.getElementById(i)};
+var steps=$('s_steps').children;
+function mark(n){for(var i=0;i<steps.length;i++)steps[i].className=i<n?'on':''}
+function say(m){$('s_toast').textContent=m}
+var OV={p:new THREE.Vector3(.8,6.3,11),l:new THREE.Vector3(.6,.6,-.5)};
+var IN={p:new THREE.Vector3(cx,2.15,1.25),l:new THREE.Vector3(cx,.7,-.05)};
+var gp=OV.p.clone(),gl=OV.l.clone(),cp=OV.p.clone(),cl=OV.l.clone();
+function setState(s){S.st=s;S.t=0}
+var busy=false,alarmOn=false,hadAlarm=false,alertT=0,TEMP={t:21,min:16,max:26};
+function announce(){window.dispatchEvent(new CustomEvent('cpd:simstate',{detail:{busy:busy,st:S.st}}))}
+function setBusy(b){busy=b;announce()}
+function inspecionar(){
+  if(S.st!=='idle')return;
+  setBusy(true);hadAlarm=false;mark(2);say('Inspeção iniciada. A câmera está entrando na estrutura.');
+  $('s_stt').textContent='Inspeção';gp.copy(IN.p);gl.copy(IN.l);setState('enter');
+}
+function reiniciar(){
+  gp.copy(OV.p);gl.copy(OV.l);setState('idle');hadAlarm=false;alertT=0;
+  setBusy(false);$('salert').classList.remove('show');
+  mark(1);$('s_stt').textContent='Operando';say('Máquina operando normalmente.');
+}
+/* integração: a simulação só RECEBE a temperatura medida pelo Sistema de Resfriamento e recebe os comandos do ADM */
+window.addEventListener('cpd:temp',function(e){if(e.detail)TEMP=e.detail});
+window.addEventListener('cpd:cmd',function(e){if(e.detail==='inspect')inspecionar();else if(e.detail==='reset')reiniciar()});
+window.addEventListener('cpd:hello',announce);
+function k1(dt,r){return 1-Math.exp(-dt*r)}
+function update(dt){
+  S.t+=dt;
+  /* aquecimento da placa, fumaça, ventiladores e alarme seguem a temperatura do Sistema de Resfriamento */
+  var th=Math.max(0,Math.min(1,(TEMP.t-21)/14)),al=TEMP.t>TEMP.max||TEMP.t<TEMP.min,fo=TEMP.t>TEMP.max;
+  S.heat+=(th-S.heat)*k1(dt,2.5);
+  S.smoke+=(Math.max(0,Math.min(1,(S.heat-.45)/.3))-S.smoke)*k1(dt,1.2);
+  S.fan+=((fo?1:0)-S.fan)*k1(dt,fo?1.2:.6);if(!fo&&S.fan<.01)S.fan=0;
+  S.run+=((al?.25:1)-S.run)*k1(dt,1.5);
+  if(al&&!alarmOn){alertT=3;hadAlarm=true;mark(6);$('s_stt').textContent='Anomalia';say('Sistema identificou a anormalidade. Ventiladores acionados pelo resfriamento.')}
+  if(!al&&alarmOn){say('Temperatura normalizada.')}
+  alarmOn=al;
+  if(alertT>0){alertT-=dt;$('salert').classList.toggle('show',alertT>0)}
+  lampM.color.set(al?(Math.floor(clock*4)%2?0xff4d3d:0x661810):0x35d07f);
+  /* câmera de inspeção */
+  if(S.st==='enter'){mark(3);if(S.t>2.4){setState('watch');say('Inspeção em andamento.')}}
+  else if(S.st==='watch'){if(hadAlarm&&!al){setState('done');mark(7);gp.copy(OV.p);gl.copy(OV.l);$('s_stt').textContent='Normal'}}
+  else if(S.st==='done'){if(S.t>6){setState('idle');setBusy(false);mark(1);$('s_stt').textContent='Operando'}}
+}
+var tmr=0,last=performance.now(),clock=0;
+function frame(now){
+  var dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+  update(dt);
+  robot(dt*S.run);
+  fans.forEach(function(r,i){r.rotation.z-=dt*S.fan*24*(1+i*.04)});
+  cyanM.color.set(S.fan>.05?0x2de2ff:0x2a3a44);
+  paintPCB(S.heat);chipMats.forEach(function(m){m.emissive.setRGB(S.heat*.9,S.heat*S.heat*.3,0)});
+  warm.intensity=S.heat*S.heat*2.2;
+  puffs.forEach(function(p){
+    var u=(clock*p.spd+p.off)%1;
+    p.sp.position.set(p.x+p.dx*u,.85+u*1.5,p.z);
+    var sz=.35+u*1.1;p.sp.scale.set(sz,sz,1);
+    p.sp.material.opacity=S.smoke*(1-u)*.55;
+  });
+  $('s_fan').textContent=S.fan>.05?Math.round(S.fan*3200)+' rpm':'Desligados';
+  var k=1-Math.exp(-dt*2.2);cp.lerp(gp,k);cl.lerp(gl,k);
+  var sway=S.st==='idle'?Math.sin(clock*.25)*.5:(S.st==='enter'?0:Math.sin(clock*.5)*.3);
+  cam.position.set(cp.x+sway,cp.y,cp.z);cam.lookAt(cl);
+  renderer.render(scene,cam);requestAnimationFrame(frame);
+}
+function resize(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?68:50;cam.updateProjectionMatrix()}
+window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);resize();requestAnimationFrame(frame);announce();
+})();
+</script>
+<script>
+(function(){
+"use strict";
+var fanOn=false,rotors=[],fanAlvo=false,fanT0=0,fanRaf=0,fanLast=0;
+function stepFans(now){
+ var dt=Math.min((now-fanLast)/1000,.05),el=(now-fanT0)/1000,busy=false;
+ fanLast=now;
+ rotors.forEach(function(r){
+  var tg=(fanAlvo&&el>=r.d)?900:0;
+  r.v+=(tg-r.v)*(1-Math.exp(-dt/(tg?1.6:2.4)));
+  if(!tg&&r.v<2)r.v=0;
+  r.a=(r.a-r.v*dt)%360;
+  r.el.style.transform="rotateZ("+r.a.toFixed(1)+"deg)";
+  if(r.v>0||fanAlvo)busy=true;
+ });
+ fanRaf=busy?requestAnimationFrame(stepFans):0;
+}
+function setFans(on){
+ if(on===fanAlvo)return;
+ fanAlvo=on;fanT0=performance.now();
+ if(!fanRaf&&!window.__reduz){fanLast=fanT0;fanRaf=requestAnimationFrame(stepFans)}
+}
+var HASH="db2b070c1e23bc7b751125eb0756f495d036a861dd8f809cf7ceeca54b8a6c27";
+var BASE=21,MIN=16,MAX=26,N=90,W=600,H=240,L=40,R=12,T=12,B=26;
+var GL=MIN-6,GS=(MAX+12)-GL;
+var est={falhaDesde:null,reparoDesde:null,tRep:0,mudo:false},ref=null,admin=false,alarm=false,erros=0,bloq=0,v3=false,primeiroLog=true,sirT=0,ac=null,comp=null,ck="",n3="";
+var apiOk=false,senhaAdm="",rx=-22,ry=35,arr=false,px=0,py=0,cache={},hist=[];
+var reduz=window.__reduz=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches);
+var hf=new Intl.DateTimeFormat("pt-BR",{timeStyle:"medium"});
+function $(i){return cache[i]||(cache[i]=document.getElementById(i))}
+function set(i,v){var e=$(i);if(e.textContent!==v)e.textContent=v}
+function fmt(x){return x.toFixed(1).replace(".",",")}
+function norm(d){return{falhaDesde:d.falhaDesde||null,reparoDesde:d.reparoDesde||null,tRep:d.tRep||0,mudo:d.mudo===true}}
+try{var l=JSON.parse(localStorage.getItem("camara-estado")||"null");if(l)est=norm(l)}catch(e){}
+
+function temp(now){
+ var t=BASE+0.6*Math.sin(now/7000)+0.3*Math.sin(now/2300);
+ if(est.falhaDesde)t+=Math.min(14,0.8*Math.max(0,now-est.falhaDesde)/1000);
+ else if(est.reparoDesde)t+=(est.tRep-BASE)*Math.exp(-Math.max(0,now-est.reparoDesde)/6000);
+ return t;
+}
+(function(){var n=Date.now();for(var k=N-1;k>=0;k--)hist.push(temp(n-k*1000))})();
+
+function addLog(cls,txt){
+ var ul=$("log");
+ if(primeiroLog){ul.innerHTML="";primeiroLog=false}
+ var li=document.createElement("li"),s=document.createElement("span");
+ s.className=cls;s.textContent=txt;
+ li.textContent=hf.format(new Date())+" – ";li.appendChild(s);
+ ul.insertBefore(li,ul.firstChild);
+ while(ul.children.length>50)ul.removeChild(ul.lastChild);
+}
+
+/* áudio: ÚNICO ponto de som de todo o sistema (resfriamento). A simulação 3D não emite som. */
+function off(){["pointerdown","keydown"].forEach(function(n){removeEventListener(n,iniciaAudio)})}
+function iniciaAudio(){
+ try{
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();comp=ac.createDynamicsCompressor();comp.connect(ac.destination)}
+  if(ac.state==="suspended")ac.resume().then(off);else off();
+ }catch(e){}
+}
+function sirene(){
+ if(!ac||!comp)return;
+ var t0=ac.currentTime,o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),g2=ac.createGain();
+ o.type="sawtooth";o2.type="square";o2.detune.value=8;
+ [o,o2].forEach(function(x){x.frequency.setValueAtTime(500,t0);x.frequency.exponentialRampToValueAtTime(1100,t0+0.55)});
+ g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.7,t0+0.03);g.gain.setValueAtTime(0.7,t0+0.5);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.62);
+ g2.gain.value=0.5;
+ o.connect(g);o2.connect(g2);g2.connect(g);g.connect(comp);
+ o.start(t0);o2.start(t0);o.stop(t0+0.65);o2.stop(t0+0.65);
+}
+function somTick(){
+ var ok=!!ac&&ac.state==="running";
+ if(ok)sirene();else iniciaAudio();
+ $("aviso").hidden=ok;
+}
+function sync(){
+ var on=alarm&&!est.mudo;
+ if(on&&!sirT){sirT=setInterval(somTick,700);somTick()}
+ else if(!on&&sirT){clearInterval(sirT);sirT=0;$("aviso").hidden=true}
+}
+addEventListener("pointerdown",iniciaAudio,{passive:true});
+addEventListener("keydown",iniciaAudio,{passive:true});
+iniciaAudio();
+
+/* gráfico */
+function desenhar(){
+ var lo=Math.floor(Math.min(MIN-4,Math.min.apply(null,hist)-1)),hi=Math.ceil(Math.max(MAX+4,Math.max.apply(null,hist)+1)),sp=hi-lo;
+ var Y=function(v){return T+(H-T-B)*(hi-v)/sp};
+ var k=lo+"|"+hi;
+ if(k!==ck){
+  ck=k;
+  var s='<rect x="'+L+'" y="'+Y(MAX).toFixed(1)+'" width="'+(W-L-R)+'" height="'+(Y(MIN)-Y(MAX)).toFixed(1)+'" style="fill:var(--ok);opacity:.18"/>',step=Math.ceil(sp/6),y;
+  for(var v=Math.ceil(lo/step)*step;v<=hi;v+=step){
+   y=Y(v).toFixed(1);
+   s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" style="stroke:var(--line)"/><text class="lb" x="'+(L-6)+'" y="'+(+y+4)+'" text-anchor="end">'+v+'°</text>';
+  }
+  [MIN,MAX].forEach(function(v){y=Y(v).toFixed(1);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke-dasharray="6 4" stroke-width="1.5" style="stroke:var(--ok)"/>'});
+  $("gr").innerHTML=s;
+ }
+ var pts=new Array(N);
+ for(var i=0;i<N;i++)pts[i]=(L+(W-L-R)*i/(N-1)).toFixed(1)+","+Y(hist[i]).toFixed(1);
+ $("pl").setAttribute("points",pts.join(" "));
+ var last=hist[N-1],pc=$("pc");
+ pc.setAttribute("cx",W-R);pc.setAttribute("cy",Y(last).toFixed(1));
+ pc.setAttribute("class",last<MIN||last>MAX?"pc bad":"pc");
+}
+
+/* ventilador 3D */
+function mk(p,c,s){var d=document.createElement("div");d.className=c;if(s)d.style.cssText=s;p.appendChild(d);return d}
+(function(){
+ var fan=$("fan"),i;
+ for(i=0;i<9;i++)mk(fan,"ring","transform:translateZ("+(i*3-12)+"px)");
+ for(i=0;i<6;i++)mk(fan,"motor","transform:translateZ("+(-18-i*3)+"px)");
+ [56,108,152].forEach(function(s){mk(fan,"gr","width:"+s+"px;height:"+s+"px;margin:"+(-s/2)+"px 0 0 "+(-s/2)+"px;transform:translateZ(14px)")});
+ mk(fan,"bar","transform:translateZ(14px)");mk(fan,"bar","transform:translateZ(14px) rotateZ(90deg)");
+ var ro=mk(fan,"rotor");rotors.push({el:ro,a:0,v:0,d:0});
+ for(i=0;i<5;i++)mk(ro,"blade","transform:rotateZ("+i*72+"deg) translateX(16px) rotateX(28deg)");
+ for(i=0;i<4;i++)mk(ro,"hub","transform:translateZ("+(i*2)+"px) scale("+(1-i*.12)+")");
+})();
+
+/* sala 3D */
+function fq(p,w,h,t,c){var d=document.createElement("div");d.className="q "+c;d.style.cssText="width:"+w+"px;height:"+h+"px;margin:"+(-h/2)+"px 0 0 "+(-w/2)+"px;transform:"+t;p.appendChild(d)}
+function fg(p,c,t){var d=document.createElement("div");d.className="g "+c;if(t)d.style.transform=t;p.appendChild(d);return d}
+function fbox(p,w,h,d,x,y,z,fc,sc){
+ var b=fg(p,"","translate3d("+x+"px,"+y+"px,"+z+"px)");
+ fq(b,w,h,"translateZ("+d/2+"px)",fc);fq(b,w,h,"rotateY(180deg) translateZ("+d/2+"px)",sc);
+ fq(b,d,h,"rotateY(90deg) translateZ("+w/2+"px)",sc);fq(b,d,h,"rotateY(-90deg) translateZ("+w/2+"px)",sc);
+ fq(b,w,d,"rotateX(90deg) translateZ("+h/2+"px)",sc);fq(b,w,d,"rotateX(-90deg) translateZ("+h/2+"px)",sc);
+ return b;
+}
+(function(){
+ var r=$("cube"),W=300,Hh=160,D=220;
+ fq(r,W,D,"translateY("+Hh/2+"px) rotateX(90deg)","fl");
+ fq(r,W,D,"translateY("+(-Hh/2)+"px) rotateX(90deg)","w");
+ fq(r,W,Hh,"translateZ("+(-D/2)+"px)","w");fq(r,W,Hh,"translateZ("+D/2+"px)","w");
+ fq(r,D,Hh,"rotateY(90deg) translateZ("+W/2+"px)","w");fq(r,D,Hh,"rotateY(-90deg) translateZ("+W/2+"px)","w");
+ [-1,1].forEach(function(row){[-75,0,75].forEach(function(x){
+  var b=fbox(r,50,100,40,x,30,row*55,"rk","rs");
+  if(row>0)b.style.transform+=" rotateY(180deg)";
+ })});
+ var a=fbox(r,W-12,Hh-12,D-12,0,0,0,"","");a.id="core";a.className="g air";
+ var nf=0;
+ function fan(t){
+  var f=fg(r,"mf",t),ro=mk(f,"mfr"),i;rotors.push({el:ro,a:0,v:0,d:.45*nf++});
+  for(i=0;i<4;i++)mk(ro,"mfb","transform:rotateZ("+i*90+"deg)");
+ }
+ [-60,60].forEach(function(x){fan("translate3d("+x+"px,-35px,"+(-D/2+3)+"px)")});
+ [-45,45].forEach(function(z){fan("translate3d("+(W/2-3)+"px,-35px,"+z+"px) rotateY(90deg)")});
+})();
+
+/* 3D */
+function atualiza3d(t){
+ var n=(t>=MIN&&t<=MAX)?"ok":"bad",h=t>MAX;
+ set("r3t",fmt(t)+" °C");
+ $("cube").classList.toggle("on",h);
+ set("r3status",(n==="ok"?"Ideal":"Falha")+" · ventiladores "+(h?"ligados":"em espera"));
+ if(n===n3)return;
+ n3=n;
+ $("core").className=n==="ok"?"g air":"g air bad";
+ var c=$("leg").children;
+ for(var i=0;i<c.length;i++)c[i].className=c[i].dataset.n===n?"on":"";
+}
+function gira(){var k=Math.min(1.2,($("stage").clientWidth||420)/430);$("cube").style.transform="scale("+k+") rotateX("+rx+"deg) rotateY("+ry+"deg)"}
+function loop(){if(!v3)return;if(!arr&&!reduz)ry+=0.25;gira();requestAnimationFrame(loop)}
+function rota(){
+ var v=location.hash==="#modelo-3d";
+ if(v===v3)return;
+ v3=v;document.body.classList.toggle("v3",v);
+ if(v){n3="";atualiza3d(temp(Date.now()));loop()}else desenhar();
+ scrollTo(0,0);var cp=document.querySelector(".cool");if(cp)cp.scrollTop=0;
+}
+
+/* interface */
+function ui(t){
+ var a=t<MIN||t>MAX;
+ if(a!==alarm){
+  addLog(a?"e":"r",a?"ALARME: CPD a "+fmt(t)+" °C (faixa 16 a 26 °C)":"Normalizado: CPD a "+fmt(t)+" °C");
+  alarm=a;$("unit").className=a?"unit alarm":"unit";
+ }
+ var h=t>MAX;
+ if(h!==fanOn){
+  fanOn=h;setFans(h);$("fanbox").className=h?"fanbox on":"fanbox";
+  set("fanh",h?"Exaustores acionados":"Exaustores em espera");
+  set("fansub",h?"Retirando o ar quente da sala":"Ligam sozinhos se passar de "+MAX+" °C");
+  addLog(h?"e":"r",h?"Ventiladores de exaustão ACIONADOS: CPD a "+fmt(t)+" °C":"Ventiladores desligados: CPD a "+fmt(t)+" °C");
+ }
+ dispatchEvent(new CustomEvent("cpd:temp",{detail:{t:t,min:MIN,max:MAX,fan:h,alarm:a}}));
+ set("fant","Temperatura atual: "+fmt(t)+" °C (meta: até "+MAX+" °C)");
+ set("temp",fmt(t)+" °C");
+ set("status",a?"FALHA: temperatura fora da faixa":"Normal");
+ set("upd","Atualizado às "+hf.format(new Date()));
+ $("mark").style.left="calc("+Math.max(0,Math.min(100,(t-GL)/GS*100))+"% - 2px)";
+ $("ctl").hidden=!admin;$("adm").hidden=admin;
+ set("sub",admin?"Modo ADM":"Visualização");
+ var mu=est.mudo;
+ set("som",mu?"🔇 Som do alarme: desligado":"🔊 Som do alarme: ligado");
+ $("som").setAttribute("aria-pressed",mu?"false":"true");
+ var f=!!est.falhaDesde;
+ set("btn",f?"Reparar equipamento":"Simular falha");
+ $("btn").className=f?"fix":"go";
+ if(v3)atualiza3d(t);
+ sync();
+}
+function render(){ui(temp(Date.now()))}
+function tick(){
+ var t=temp(Date.now());
+ hist.push(t);hist.shift();
+ ui(t);
+ if(!v3&&!document.hidden)desenhar();
+}
+
+/* estado e eventos */
+function salvar(n){
+ est=n;
+ try{localStorage.setItem("camara-estado",JSON.stringify(n))}catch(e){}
+ if(ref)ref.set(n).catch(function(){set("msg","Sem permissão para alterar o estado compartilhado.")});
+ set("msg","");render();
+ if(apiOk&&admin)apiPost({senha:senhaAdm,estado:n}).then(function(r){if(r&&r.status===401)set("msg","Sessão do ADM inválida. Entre novamente.")});
+}
+function apiPost(corpo){
+ return fetch("/api/estado",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)}).catch(function(){return null});
+}
+function apiLer(){
+ fetch("/api/estado",{cache:"no-store"}).then(function(r){
+  if(!r.ok){apiOk=false;return null}
+  apiOk=true;return r.json();
+ }).then(function(j){if(j&&j.estado&&!ref){est=norm(j.estado);render()}}).catch(function(){apiOk=false});
+}
+$("btn").addEventListener("click",function(){
+ var now=Date.now(),m=est.mudo;
+ salvar(est.falhaDesde?{falhaDesde:null,reparoDesde:now,tRep:temp(now),mudo:m}:{falhaDesde:now,reparoDesde:null,tRep:0,mudo:m});
+});
+$("som").addEventListener("click",function(){
+ salvar(Object.assign({},est,{mudo:!est.mudo}));iniciaAudio();
+});
+addEventListener("storage",function(e){
+ if(e.key==="camara-estado"&&e.newValue&&!ref){try{est=norm(JSON.parse(e.newValue));render()}catch(x){}}
+});
+addEventListener("hashchange",rota);
+$("b3d").addEventListener("click",function(){location.hash="modelo-3d"});
+$("v3back").addEventListener("click",function(){location.hash="inicio"});
+var st=$("stage");
+st.addEventListener("pointerdown",function(e){arr=true;px=e.clientX;py=e.clientY;try{st.setPointerCapture(e.pointerId)}catch(x){}});
+st.addEventListener("pointermove",function(e){
+ if(!arr)return;
+ ry+=(e.clientX-px)*0.5;rx=Math.max(-80,Math.min(80,rx-(e.clientY-py)*0.5));px=e.clientX;py=e.clientY;
+ if(reduz)gira();
+});
+["pointerup","pointercancel"].forEach(function(n){st.addEventListener(n,function(){arr=false})});
+
+/* ---- SHA-256 puro em JavaScript, sem Web Crypto ----
+   crypto.subtle só funciona em contexto seguro (HTTPS/localhost).
+   O portal do M5Stick serve a página por HTTP simples, então o navegador
+   bloqueia crypto.subtle e o login original nunca completava.
+   Esta implementação é síncrona e funciona em qualquer navegador/HTTP. */
+function sha256puro(ascii){
+ function rightRotate(value,amount){return (value>>>amount)|(value<<(32-amount))}
+ var mathPow=Math.pow,maxWord=mathPow(2,32),i,j,result="";
+ var words=[],asciiBitLength=ascii.length*8;
+ var hash=sha256puro.h=sha256puro.h||[];
+ var k=sha256puro.k=sha256puro.k||[];
+ var primeCounter=k.length;
+ var isComposite={};
+ for(var candidate=2;primeCounter<64;candidate++){
+  if(!isComposite[candidate]){
+   for(i=0;i<313;i+=candidate)isComposite[i]=candidate;
+   hash[primeCounter]=(mathPow(candidate,.5)*maxWord)|0;
+   k[primeCounter++]=(mathPow(candidate,1/3)*maxWord)|0;
+  }
+ }
+ ascii+="\x80";
+ while(ascii.length%64-56)ascii+="\x00";
+ for(i=0;i<ascii.length;i++){
+  j=ascii.charCodeAt(i);
+  if(j>>8)return null;
+  words[i>>2]|=j<<((3-i)%4)*8;
+ }
+ words[words.length]=((asciiBitLength/maxWord)|0);
+ words[words.length]=(asciiBitLength|0);
+ for(j=0;j<words.length;){
+  var w=words.slice(j,j+=16);
+  var oldHash=hash;
+  hash=hash.slice(0,8);
+  for(i=0;i<64;i++){
+   var w15=w[i-15],w2=w[i-2];
+   var a=hash[0],e=hash[4];
+   var temp1=hash[7]
+    +(rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25))
+    +((e&hash[5])^((~e)&hash[6]))
+    +k[i]
+    +(w[i]=(i<16)?w[i]:(
+       w[i-16]
+       +(rightRotate(w15,7)^rightRotate(w15,18)^(w15>>>3))
+       +w[i-7]
+       +(rightRotate(w2,17)^rightRotate(w2,19)^(w2>>>10))
+      )|0
+     );
+   var temp2=(rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22))
+    +((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+   hash=[(temp1+temp2)|0].concat(hash);
+   hash[4]=(hash[4]+temp1)|0;
+  }
+  for(i=0;i<8;i++)hash[i]=(hash[i]+oldHash[i])|0;
+ }
+ for(i=0;i<8;i++){
+  for(j=3;j+1;j--){
+   var b=(hash[i]>>(j*8))&255;
+   result+=((b<16)?0:"")+b.toString(16);
+  }
+ }
+ return result;
+}
+function toByteStr(s){try{return unescape(encodeURIComponent(s))}catch(e){return s}}
+function hashSenha(s){return sha256puro(toByteStr(s))}
+
+/* login ADM */
+function abrir(){$("pw").value="";set("err","");$("ov").hidden=false;$("pw").focus()}
+function fechar(){$("ov").hidden=true;$("adm").focus()}
+function entrar(){
+ var agora=Date.now();
+ if(agora<bloq){set("err","Muitas tentativas. Aguarde "+Math.ceil((bloq-agora)/1000)+" s.");return}
+ var sn=$("pw").value;
+ function falhou(){erros++;set("err","Senha incorreta.");if(erros>=5){bloq=Date.now()+30000;erros=0}}
+ function entrou(){admin=true;senhaAdm=sn;erros=0;$("ov").hidden=true;render()}
+ function local(){
+  var ok=false;
+  try{ok=hashSenha(sn)===HASH}catch(e){set("err","Não foi possível verificar a senha neste dispositivo.");return}
+  if(ok)entrou();else falhou();
+ }
+ /* login verificado no servidor (Vercel); se a API não existir, usa a verificação local */
+ apiPost({senha:sn}).then(function(r){
+  if(r&&r.status===200)entrou();
+  else if(r&&r.status===401)falhou();
+  else local();
+ });
+}
+$("adm").addEventListener("click",abrir);
+$("cancel").addEventListener("click",fechar);
+$("ok").addEventListener("click",entrar);
+$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")entrar();if(e.key==="Escape")fechar()});
+$("sair").addEventListener("click",function(){admin=false;render()});
+
+/* integração com a Sala de Simulação 3D: o resfriamento envia a temperatura e os comandos do ADM */
+var simBusy=false;
+function simUi(){
+ $("sinsp").disabled=simBusy;
+ set("simst",simBusy?"Inspeção em andamento na sala de simulação":"Sala de simulação pronta para inspeção");
+}
+function simCmd(c){window.dispatchEvent(new CustomEvent("cpd:cmd",{detail:c}))}
+addEventListener("cpd:simstate",function(e){simBusy=!!(e.detail&&e.detail.busy);simUi()});
+$("sinsp").addEventListener("click",function(){if(!simBusy)simCmd("inspect")});
+$("srst").addEventListener("click",function(){simCmd("reset")});
+dispatchEvent(new CustomEvent("cpd:hello"));simUi();
+
+/* estado compartilhado (Claude) */
+(async function(){
+ try{
+  if(!(window.claude&&claude.use))return;
+  var db=await claude.use("db");
+  if(db){
+   ref=db.doc("camara/estado");
+   ref.onSnapshot(function(s){if(s.exists)est=norm(s.data());render()},function(){ref=null});
+  }
+ }catch(e){}
+})();
+
+apiLer();setInterval(apiLer,2000);
+$("safe").style.left=((MIN-GL)/GS*100)+"%";$("safe").style.width=((MAX-MIN)/GS*100)+"%";
+rota();gira();tick();desenhar();
+setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>
